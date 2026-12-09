@@ -1,0 +1,73 @@
+
+name: ULTRON Android Port Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - android-port
+    paths:
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout ULTRON
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Inspect project
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+
+          output = ["ULTRON ANDROID PORT AUDIT"]
+          output.append("=" * 40)
+
+          for root, dirs, files in os.walk("."):
+              dirs[:] = [d for d in dirs if d not in
+                         [".git", "__pycache__", ".venv"]]
+
+              for file in files:
+                  path = os.path.join(root, file)
+
+                  if file in [
+                      "requirements.txt",
+                      "pyproject.toml",
+                      "setup.py",
+                      "Pipfile"
+                  ]:
+                      output.append(f"\n--- {path} ---")
+                      try:
+                          with open(path, encoding="utf-8") as f:
+                              output.append(f.read())
+                      except Exception as e:
+                          output.append(str(e))
+
+          output.append("\n--- PROJECT FILES ---")
+
+          for root, dirs, files in os.walk("."):
+              dirs[:] = [d for d in dirs if d not in
+                         [".git", "__pycache__", ".venv"]]
+              for file in files:
+                  output.append(os.path.join(root, file))
+
+          with open("android-port-audit.txt", "w") as f:
+              f.write("\n".join(output))
+          PY
+
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ULTRON-Android-Audit
+          path: android-port-audit.txt
